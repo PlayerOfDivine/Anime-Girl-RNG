@@ -1,0 +1,678 @@
+local WindUI = {}
+local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+
+do
+    local ScreenGui = Instance.new("ScreenGui")
+    ScreenGui.Name = "WindUI"
+    ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+    ScreenGui.ResetOnSpawn = false
+    
+    local function CreateWindow(data)
+        local Window = Instance.new("Frame")
+        Window.Size = UDim2.new(0, 520, 0, 380)
+        Window.Position = UDim2.new(0.5, -260, 0.5, -190)
+        Window.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
+        Window.BorderSizePixel = 0
+        Window.Parent = ScreenGui
+        
+        local WindowCorner = Instance.new("UICorner")
+        WindowCorner.CornerRadius = UDim.new(0, 10)
+        WindowCorner.Parent = Window
+        
+        local Title = Instance.new("TextLabel")
+        Title.Size = UDim2.new(1, -15, 0, 25)
+        Title.Position = UDim2.new(0, 15, 0, 10)
+        Title.BackgroundTransparency = 1
+        Title.Text = data.Title or "Window"
+        Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+        Title.Font = Enum.Font.GothamBold
+        Title.TextSize = 16
+        Title.TextXAlignment = Enum.TextXAlignment.Left
+        Title.Parent = Window
+        
+        local SubTitle = Instance.new("TextLabel")
+        SubTitle.Size = UDim2.new(1, -15, 0, 15)
+        SubTitle.Position = UDim2.new(0, 15, 0, 32)
+        SubTitle.BackgroundTransparency = 1
+        SubTitle.Text = data.SubTitle or ""
+        SubTitle.TextColor3 = Color3.fromRGB(140, 140, 160)
+        SubTitle.Font = Enum.Font.Gotham
+        SubTitle.TextSize = 11
+        SubTitle.TextXAlignment = Enum.TextXAlignment.Left
+        SubTitle.Parent = Window
+        
+        local TabContainer = Instance.new("Frame")
+        TabContainer.Size = UDim2.new(0, 120, 1, -50)
+        TabContainer.Position = UDim2.new(0, 0, 0, 50)
+        TabContainer.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+        TabContainer.BorderSizePixel = 0
+        TabContainer.Parent = Window
+        
+        local TabLayout = Instance.new("UIListLayout")
+        TabLayout.Padding = UDim.new(0, 8)
+        TabLayout.SortOrder = Enum.SortOrder.LayoutOrder
+        TabLayout.Parent = TabContainer
+        
+        local TabPadding = Instance.new("UIPadding")
+        TabPadding.PaddingTop = UDim.new(0, 10)
+        TabPadding.PaddingLeft = UDim.new(0, 10)
+        TabPadding.PaddingRight = UDim.new(0, 10)
+        TabPadding.Parent = TabContainer
+        
+        local ContentContainer = Instance.new("Frame")
+        ContentContainer.Size = UDim2.new(1, -135, 1, -10)
+        ContentContainer.Position = UDim2.new(0, 130, 0, 5)
+        ContentContainer.BackgroundTransparency = 1
+        ContentContainer.Parent = Window
+        
+        local CurrentPage = nil
+        local dragging, dragInput, dragStart, startPos
+        
+        Title.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                dragging = true
+                dragStart = input.Position
+                startPos = Window.Position
+                
+                input.Changed:Connect(function()
+                    if input.UserInputState == Enum.UserInputState.End then
+                        dragging = false
+                    end
+                end)
+            end
+        end)
+        
+        UserInputService.InputChanged:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseMovement and dragging then
+                local delta = input.Position - dragStart
+                local viewSize = Workspace.CurrentCamera.ViewportSize
+                Window.Position = UDim2.new(
+                    startPos.X.Scale + (delta.X / viewSize.X),
+                    startPos.X.Offset,
+                    startPos.Y.Scale + (delta.Y / viewSize.Y),
+                    startPos.Y.Offset
+                )
+            end
+        end)
+        
+        local function CreateTab(name)
+            local Button = Instance.new("TextButton")
+            Button.Size = UDim2.new(1, 0, 0, 35)
+            Button.BackgroundTransparency = 1
+            Button.Text = "  " .. name
+            Button.TextColor3 = Color3.fromRGB(180, 180, 190)
+            Button.Font = Enum.Font.Gotham
+            Button.TextSize = 13
+            Button.TextXAlignment = Enum.TextXAlignment.Left
+            Button.Parent = TabContainer
+            
+            local Page = Instance.new("ScrollingFrame")
+            Page.Size = UDim2.new(1, 0, 1, 0)
+            Page.BackgroundTransparency = 1
+            Page.BorderSizePixel = 0
+            Page.ScrollBarThickness = 4
+            Page.ScrollBarImageColor3 = Color3.fromRGB(50, 50, 60)
+            Page.VerticalScrollBarPosition = Enum.VerticalScrollBarPosition.Right
+            Page.CanvasSize = UDim2.new(0, 0, 0, 0)
+            Page.Visible = false
+            Page.Parent = ContentContainer
+            
+            local PageLayout = Instance.new("UIListLayout")
+            PageLayout.Padding = UDim.new(0, 12)
+            PageLayout.SortOrder = Enum.SortOrder.LayoutOrder
+            PageLayout.Parent = Page
+            
+            local PagePadding = Instance.new("UIPadding")
+            PagePadding.PaddingTop = UDim.new(0, 10)
+            PagePadding.PaddingLeft = UDim.new(0, 10)
+            PagePadding.PaddingRight = UDim.new(0, 10)
+            PagePadding.Parent = Page
+            
+            Button.MouseButton1Click:Connect(function()
+                if CurrentPage then CurrentPage.Visible = false end
+                Page.Visible = true
+                CurrentPage = Page
+                Button.TextColor3 = Color3.fromRGB(255, 255, 255)
+                for _, btn in ipairs(TabContainer:GetChildren()) do
+                    if btn:IsA("TextButton") and btn ~= Button then
+                        btn.TextColor3 = Color3.fromRGB(180, 180, 190)
+                    end
+                end
+            end)
+            
+            local function CreateSection(title)
+                local Section = Instance.new("Frame")
+                Section.Size = UDim2.new(1, 0, 0, 0)
+                Section.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
+                Section.BorderSizePixel = 0
+                Section.Parent = Page
+                
+                local SectionCorner = Instance.new("UICorner")
+                SectionCorner.CornerRadius = UDim.new(0, 8)
+                SectionCorner.Parent = Section
+                
+                if title and title ~= "" then
+                    local SectionTitle = Instance.new("TextLabel")
+                    SectionTitle.Size = UDim2.new(1, -10, 0, 25)
+                    SectionTitle.Position = UDim2.new(0, 5, 0, 5)
+                    SectionTitle.BackgroundTransparency = 1
+                    SectionTitle.Text = title
+                    SectionTitle.TextColor3 = Color3.fromRGB(230, 230, 240)
+                    SectionTitle.Font = Enum.Font.GothamBold
+                    SectionTitle.TextSize = 14
+                    SectionTitle.TextXAlignment = Enum.TextXAlignment.Left
+                    SectionTitle.Parent = Section
+                end
+                
+                local SectionLayout = Instance.new("UIListLayout")
+                SectionLayout.Padding = UDim.new(0, 8)
+                SectionLayout.SortOrder = Enum.SortOrder.LayoutOrder
+                SectionLayout.Parent = Section
+                
+                local SectionPadding = Instance.new("UIPadding")
+                SectionPadding.PaddingTop = UDim.new(0, 10)
+                SectionPadding.PaddingLeft = UDim.new(0, 10)
+                SectionPadding.PaddingRight = UDim.new(0, 10)
+                SectionPadding.PaddingBottom = UDim.new(0, 10)
+                SectionPadding.Parent = Section
+                
+                local function UpdateSize()
+                    local h = 0
+                    for _, child in ipairs(Section:GetChildren()) do
+                        if child:IsA("TextLabel") then h = h + child.Size.Y.Offset + 5 end
+                        if child:IsA("Frame") then h = h + child.Size.Y.Offset + 8 end
+                        if child:IsA("TextButton") then h = h + child.Size.Y.Offset + 8 end
+                    end
+                    Section.Size = UDim2.new(1, 0, 0, h + 15)
+                    Page.CanvasSize = UDim2.new(0, 0, 0, PageLayout.AbsoluteContentSize.Y + 50)
+                end
+                
+                local function CreateLabel(textData)
+                    local Label = Instance.new("TextLabel")
+                    Label.Size = UDim2.new(1, 0, 0, 25)
+                    Label.BackgroundTransparency = 1
+                    Label.Text = textData.Text or "Label"
+                    Label.TextColor3 = Color3.fromRGB(160, 160, 170)
+                    Label.Font = Enum.Font.Gotham
+                    Label.TextSize = 13
+                    Label.TextXAlignment = Enum.TextXAlignment.Left
+                    Label.Parent = Section
+                    UpdateSize()
+                    local function SetText(t) Label.Text = t end
+                    return {SetText = SetText}
+                end
+                
+                local function CreateToggle(toggleData)
+                    local Container = Instance.new("Frame")
+                    Container.Size = UDim2.new(1, 0, 0, 40)
+                    Container.BackgroundTransparency = 1
+                    Container.Parent = Section
+                    
+                    local TitleLbl = Instance.new("TextLabel")
+                    TitleLbl.Size = UDim2.new(0.7, 0, 0, 20)
+                    TitleLbl.Position = UDim2.new(0, 0, 0, 2)
+                    TitleLbl.BackgroundTransparency = 1
+                    TitleLbl.Text = toggleData.Name or "Toggle"
+                    TitleLbl.TextColor3 = Color3.fromRGB(230, 230, 240)
+                    TitleLbl.Font = Enum.Font.GothamBold
+                    TitleLbl.TextSize = 13
+                    TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
+                    TitleLbl.Parent = Container
+                    
+                    local DescLbl = Instance.new("TextLabel")
+                    DescLbl.Size = UDim2.new(0.7, 0, 0, 15)
+                    DescLbl.Position = UDim2.new(0, 0, 0, 22)
+                    DescLbl.BackgroundTransparency = 1
+                    DescLbl.Text = toggleData.Description or ""
+                    DescLbl.TextColor3 = Color3.fromRGB(130, 130, 140)
+                    DescLbl.Font = Enum.Font.Gotham
+                    DescLbl.TextSize = 11
+                    DescLbl.TextXAlignment = Enum.TextXAlignment.Left
+                    DescLbl.Parent = Container
+                    
+                    local Btn = Instance.new("TextButton")
+                    Btn.Size = UDim2.new(0, 50, 0, 28)
+                    Btn.Position = UDim2.new(1, -55, 0.5, -14)
+                    Btn.BackgroundColor3 = Color3.fromRGB(45, 45, 50)
+                    Btn.Text = ""
+                    Btn.Parent = Container
+                    
+                    local BtnCorner = Instance.new("UICorner")
+                    BtnCorner.CornerRadius = UDim.new(1, 0)
+                    BtnCorner.Parent = Btn
+                    
+                    local Circle = Instance.new("Frame")
+                    Circle.Size = UDim2.new(0, 22, 0, 22)
+                    Circle.Position = UDim2.new(0, 3, 0.5, -11)
+                    Circle.BackgroundColor3 = Color3.fromRGB(160, 160, 160)
+                    Circle.Parent = Btn
+                    
+                    local CircleCorner = Instance.new("UICorner")
+                    CircleCorner.CornerRadius = UDim.new(1, 0)
+                    CircleCorner.Parent = Circle
+                    
+                    local State = toggleData.Default or false
+                    local Callback = toggleData.Callback or function() end
+                    
+                    local function UpdateUI()
+                        if State then
+                            Circle.Position = UDim2.new(1, -25, 0.5, -11)
+                            Circle.BackgroundColor3 = Color3.fromRGB(50, 255, 50)
+                            Btn.BackgroundColor3 = Color3.fromRGB(50, 150, 255)
+                        else
+                            Circle.Position = UDim2.new(0, 3, 0.5, -11)
+                            Circle.BackgroundColor3 = Color3.fromRGB(160, 160, 160)
+                            Btn.BackgroundColor3 = Color3.fromRGB(45, 45, 50)
+                        end
+                    end
+                    
+                    Btn.MouseButton1Click:Connect(function()
+                        State = not State
+                        UpdateUI()
+                        Callback(State)
+                    end)
+                    
+                    UpdateUI()
+                    UpdateSize()
+                    
+                    return {}
+                end
+                
+                local function CreateSlider(sliderData)
+                    local Container = Instance.new("Frame")
+                    Container.Size = UDim2.new(1, 0, 0, 60)
+                    Container.BackgroundTransparency = 1
+                    Container.Parent = Section
+                    
+                    local TitleLbl = Instance.new("TextLabel")
+                    TitleLbl.Size = UDim2.new(1, 0, 0, 20)
+                    TitleLbl.BackgroundTransparency = 1
+                    TitleLbl.Text = sliderData.Name or "Slider"
+                    TitleLbl.TextColor3 = Color3.fromRGB(230, 230, 240)
+                    TitleLbl.Font = Enum.Font.GothamBold
+                    TitleLbl.TextSize = 13
+                    TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
+                    TitleLbl.Parent = Container
+                    
+                    local ValueLbl = Instance.new("TextLabel")
+                    ValueLbl.Size = UDim2.new(0, 40, 0, 20)
+                    ValueLbl.Position = UDim2.new(1, -10, 0, 0)
+                    ValueLbl.BackgroundTransparency = 1
+                    ValueLbl.Text = tostring(sliderData.Default or 0)
+                    ValueLbl.TextColor3 = Color3.fromRGB(200, 200, 200)
+                    ValueLbl.Font = Enum.Font.GothamBold
+                    ValueLbl.TextSize = 13
+                    ValueLbl.TextXAlignment = Enum.TextXAlignment.Right
+                    ValueLbl.Parent = Container
+                    
+                    local Bg = Instance.new("Frame")
+                    Bg.Size = UDim2.new(1, 0, 0, 4)
+                    Bg.Position = UDim2.new(0, 0, 0, 40)
+                    Bg.BackgroundColor3 = Color3.fromRGB(40, 40, 45)
+                    Bg.Parent = Container
+                    
+                    local BgCorner = Instance.new("UICorner")
+                    BgCorner.CornerRadius = UDim.new(1, 0)
+                    BgCorner.Parent = Bg
+                    
+                    local Fill = Instance.new("Frame")
+                    Fill.Size = UDim2.new(0.5, 0, 1, 0)
+                    Fill.BackgroundColor3 = Color3.fromRGB(50, 150, 255)
+                    Fill.Parent = Bg
+                    
+                    local FillCorner = Instance.new("UICorner")
+                    FillCorner.CornerRadius = UDim.new(1, 0)
+                    FillCorner.Parent = Fill
+                    
+                    local Knob = Instance.new("Frame")
+                    Knob.Size = UDim2.new(0, 16, 0, 16)
+                    Knob.Position = UDim2.new(0.5, -8, 0.5, -8)
+                    Knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+                    Knob.Parent = Bg
+                    
+                    local KnobCorner = Instance.new("UICorner")
+                    KnobCorner.CornerRadius = UDim.new(1, 0)
+                    KnobCorner.Parent = Knob
+                    
+                    local Min = sliderData.Range and sliderData.Range[1] or 0
+                    local Max = sliderData.Range and sliderData.Range[2] or 1
+                    local Value = sliderData.Default or 0
+                    local Callback = sliderData.Callback or function() end
+                    local Drag = false
+                    
+                    Knob.InputBegan:Connect(function(input)
+                        if input.UserInputType == Enum.UserInputType.MouseButton1 then Drag = true end
+                    end)
+                    Knob.InputEnded:Connect(function(input)
+                        if input.UserInputType == Enum.UserInputType.MouseButton1 then Drag = false end
+                    end)
+                    
+                    UserInputService.InputChanged:Connect(function(input)
+                        if Drag and input.UserInputType == Enum.UserInputType.MouseMovement then
+                            local Pos = input.Position.X - Bg.AbsolutePosition.X
+                            local Size = Bg.AbsoluteSize.X
+                            local Percent = math.clamp(Pos / Size, 0, 1)
+                            Fill.Size = UDim2.new(Percent, 0, 1, 0)
+                            Knob.Position = UDim2.new(Percent, -8, 0.5, -8)
+                            Value = Min + ((Max - Min) * Percent)
+                            local Suffix = sliderData.Suffix or ""
+                            ValueLbl.Text = string.format("%.1f" .. Suffix, Value)
+                            Callback(Value)
+                        end
+                    end)
+                    
+                    UpdateSize()
+                    return {}
+                end
+                
+                local function CreateButton(btnData)
+                    local Btn = Instance.new("TextButton")
+                    Btn.Size = UDim2.new(1, 0, 0, 35)
+                    Btn.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+                    Btn.Text = btnData.Name or "Button"
+                    Btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+                    Btn.Font = Enum.Font.Gotham
+                    Btn.TextSize = 13
+                    Btn.Parent = Section
+                    
+                    local BtnCorner = Instance.new("UICorner")
+                    BtnCorner.CornerRadius = UDim.new(0, 6)
+                    BtnCorner.Parent = Btn
+                    
+                    Btn.MouseButton1Click:Connect(btnData.Callback or function() end)
+                    UpdateSize()
+                    return {}
+                end
+                
+                return {
+                    CreateLabel = CreateLabel,
+                    CreateToggle = CreateToggle,
+                    CreateSlider = CreateSlider,
+                    CreateButton = CreateButton
+                }
+            end
+            
+            return {
+                CreateSection = CreateSection
+            }
+        end
+        
+        return {
+            CreateTab = CreateTab,
+            Destroy = function()
+                Window:Destroy()
+                ScreenGui:Destroy()
+            end,
+            ToggleVisibility = function()
+                Window.Visible = not Window.Visible
+            end
+        }
+    end
+    
+    WindUI.CreateWindow = CreateWindow
+end
+
+local Workspace = game:GetService("Workspace")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+
+local POTION_NAMES = {
+    "Big Haste Pot", "Big Luck Pot", "Divine Pot", "Eternal Pot", "Ethereal Pot",
+    "Glitched Potion", "Greed Pot", "Heavens Pot", "Jolly Potion", "Lightning Pot",
+    "Mystic Pot", "Omega Pot", "Sacred Pot", "Small Haste Pot", "Small Luck Pot",
+    "Sovereign Pot", "Spooky Potion", "Swift Pot", "Transcendent Pot", "Twin Pot"
+}
+
+local isRunning = false
+local isPicking = false
+local pickupDelay = 0.8
+local isLuckEnabled = false
+local originalLuckText = nil
+local luckLabel = nil
+local toggleKeybind = Enum.KeyCode.RightControl
+local isAwaitingKeybind = false
+
+local SpawnPos = CFrame.new(699, 8596, 618, -0.0448305346, -5.73872683e-08, 0.998994589, -3.57703591e-08, 1, 5.58398057e-08, -0.998994589, -3.32310677e-08, -0.0448305346)
+local CavePos = CFrame.new(705, 8596, 891, -1, -1.62295457e-08, -0.0153009836, -1.60224047e-08, 1, -1.36603591e-08, 0.015, -1.34136018e-08, -1)
+local FishingPos = CFrame.new(272.186646, 8594.87109, 344.636047, 0.999360621, 5.46284937e-08, 0.0357536077, -5.30465236e-08, 1, -4.51950051e-08, -0.0357536077, 4.32695053e-08, 0.999360621)
+
+local function getRootPart()
+    local char = LocalPlayer.Character
+    if char then return char:FindFirstChild("HumanoidRootPart") end
+    return nil
+end
+
+local function tryPickup(model)
+    if isPicking or not isRunning then return end
+    isPicking = true
+    
+    local rootPart = getRootPart()
+    if not rootPart then isPicking = false return end
+    
+    local primaryPart = model.PrimaryPart
+    if not primaryPart then isPicking = false return end
+    
+    rootPart.CFrame = CFrame.new(primaryPart.Position + Vector3.new(0, 1.5, 0))
+    task.wait(0.05)
+    
+    VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+    task.wait(0.08)
+    VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+    task.wait(0.05)
+    VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+    task.wait(0.08)
+    VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+    
+    local timer = 0
+    while model and model.Parent and timer < pickupDelay do
+        task.wait(0.1)
+        timer = timer + 0.1
+    end
+    
+    if model and model.Parent then
+        VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+        task.wait(0.1)
+        VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+        task.wait(0.4)
+    end
+
+    isPicking = false
+end
+
+Workspace.DescendantAdded:Connect(function(child)
+    if not isRunning or isPicking then return end
+    if not child:IsA("Model") then return end
+    
+    for _, name in ipairs(POTION_NAMES) do
+        if child.Name == name then
+            task.wait(0.05)
+            tryPickup(child)
+            break
+        end
+    end
+end)
+
+task.spawn(function()
+    task.wait(2)
+    for _, name in ipairs(POTION_NAMES) do
+        local existing = Workspace:FindFirstChild(name, true)
+        if existing and existing:IsA("Model") then
+            tryPickup(existing)
+            break
+        end
+    end
+end)
+
+local function findLuckLabel()
+    local topbar = LocalPlayer:FindFirstChild("PlayerGui")
+    if topbar then
+        local standard = topbar:FindFirstChild("TopbarStandard")
+        if standard then
+            local holders = standard:FindFirstChild("Holders")
+            if holders then
+                local left = holders:FindFirstChild("Left")
+                if left then
+                    local friendLuck = left:FindFirstChild("FriendLuckDisplay")
+                    if friendLuck then
+                        local iconBtn = friendLuck:FindFirstChild("IconButton")
+                        if iconBtn then
+                            local menu = iconBtn:FindFirstChild("Menu")
+                            if menu then
+                                local iconSpot = menu:FindFirstChild("IconSpot")
+                                if iconSpot then
+                                    local contents = iconSpot:FindFirstChild("Contents")
+                                    if contents then
+                                        local iconLabelCont = contents:FindFirstChild("IconLabelContainer")
+                                        if iconLabelCont then
+                                            return iconLabelCont:FindFirstChild("IconLabel")
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+local function setLuckMultiplier(value)
+    if luckLabel then
+        luckLabel.Text = "Friend Luck Multiplier: " .. value
+    end
+end
+
+local Window = WindUI.CreateWindow({
+    Title = "Anime Girl RNG",
+    SubTitle = "Ultimate Farm Assistant",
+    Theme = "Dark"
+})
+
+local MainTab = Window.CreateTab("Main")
+local SettingsTab = Window.CreateTab("Settings")
+local LocalTab = Window.CreateTab("Local")
+
+local StatusSection = MainTab.CreateSection("Status")
+local StatusLabel = StatusSection.CreateLabel({Text = "Status: Idle"})
+
+local PickerSection = MainTab.CreateSection("AutoPicker")
+PickerSection.CreateToggle({
+    Name = "Enable AutoPicker",
+    Description = "Instant teleport and pickup",
+    Default = false,
+    Callback = function(Value)
+        isRunning = Value
+        if Value then
+            StatusLabel.SetText("Status: Running")
+        else
+            StatusLabel.SetText("Status: Idle")
+        end
+    end
+})
+
+PickerSection.CreateSlider({
+    Name = "Pickup Delay",
+    Range = {0.1, 1.5},
+    Increment = 0.1,
+    Suffix = "s",
+    Default = 0.8,
+    Callback = function(Value)
+        pickupDelay = Value
+    end
+})
+
+local LuckSection = MainTab.CreateSection("Luck Booster")
+LuckSection.CreateToggle({
+    Name = "Enable 2.5x Multiplier",
+    Description = "Set max Luck Multiplier",
+    Default = false,
+    Callback = function(Value)
+        isLuckEnabled = Value
+        if Value then
+            local label = findLuckLabel()
+            if label then
+                originalLuckText = label.Text
+                luckLabel = label
+                setLuckMultiplier("2.5x")
+            end
+        else
+            if originalLuckText then
+                setLuckMultiplier(string.match(originalLuckText, "Friend Luck Multiplier: (.*)") or "1.0x")
+            end
+        end
+    end
+})
+
+local SettSection = SettingsTab.CreateSection("Configuration")
+SettSection.CreateButton({
+    Name = "Bind UI Toggle (Right Ctrl)",
+    Callback = function()
+        isAwaitingKeybind = true
+    end
+})
+
+SettSection.CreateButton({
+    Name = "Delete Script",
+    Callback = function()
+        isRunning = false
+        isPicking = false
+        isLuckEnabled = false
+        if luckLabel and originalLuckText then
+            setLuckMultiplier(string.match(originalLuckText, "Friend Luck Multiplier: (.*)") or "1.0x")
+        end
+        Window.Destroy()
+    end
+})
+
+SettSection.CreateLabel({Text = "By Rick (Prostoigroman)"})
+
+local LocalSection = LocalTab.CreateSection("Teleport Locations")
+
+local function teleportTo(targetCframe)
+    local rootPart = getRootPart()
+    if rootPart then
+        pcall(function()
+            rootPart.CFrame = targetCframe
+        end)
+    end
+end
+
+LocalSection.CreateButton({
+    Name = "Teleport to Spawn",
+    Callback = function() teleportTo(SpawnPos) end
+})
+
+LocalSection.CreateButton({
+    Name = "Teleport to Cave",
+    Callback = function() teleportTo(CavePos) end
+})
+
+LocalSection.CreateButton({
+    Name = "Teleport to Fishing",
+    Callback = function() teleportTo(FishingPos) end
+})
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    
+    if isAwaitingKeybind then
+        if input.KeyCode ~= Enum.KeyCode.Unknown then
+            toggleKeybind = input.KeyCode
+            isAwaitingKeybind = false
+            SettSection.CreateButton({
+                Name = "Bind UI Toggle (" .. toggleKeybind.Name .. ")",
+                Callback = function()
+                    isAwaitingKeybind = true
+                end
+            })
+        end
+        return
+    end
+    
+    if input.KeyCode == toggleKeybind then
+        Window.ToggleVisibility()
+    end
+end)
